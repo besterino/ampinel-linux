@@ -1,0 +1,56 @@
+import struct
+import unittest
+
+from ampinel import REPORT_SIZE, decode
+from ampinel_overlay import Alarm, is_key_press
+
+
+def report(**fields):
+    data = bytearray(REPORT_SIZE)
+    data[0] = 1
+    for offset, values in fields.values():
+        struct.pack_into(f">{len(values)}H", data, offset, *values)
+    return bytes(data)
+
+
+class DecodeTest(unittest.TestCase):
+    def test_values(self):
+        v = decode(report(amps=(0x6F, [856, 838, 765, 864, 974, 981]),
+                          volts=(0x7B, [11939] * 6),
+                          watts=(0x93, [1021] * 6),
+                          temps=(0xD9, [3932, 3769, 0x7FFF])))
+        self.assertEqual(v["amps"][0], 0.856)
+        self.assertEqual(v["volts"][5], 11.939)
+        self.assertEqual(v["watts"][0], 10.21)
+        self.assertEqual(v["temps"], [39.32, 37.69])
+
+
+class AlarmTest(unittest.TestCase):
+    high = [4, 4, 4, 4, 4, 9.5]
+    low = [4] * 6
+
+    def test_needs_sustained_current(self):
+        alarm = Alarm(9.2, 2)
+        alarm.update(self.high, 0)
+        alarm.update(self.low, 1.5)
+        alarm.update(self.high, 2)
+        alarm.update(self.high, 3.5)
+        self.assertFalse(alarm.active(3.5))
+        alarm.update(self.high, 4)
+        self.assertTrue(alarm.active(4))
+        self.assertIn("LINE 6", alarm.text)
+
+    def test_holds_then_clears(self):
+        alarm = Alarm(9.2, 0)
+        alarm.update(self.high, 0)
+        self.assertTrue(alarm.active(9))
+        self.assertFalse(alarm.active(10))
+
+    def test_hotkey(self):
+        self.assertTrue(is_key_press(bytes([1, 0, 0, 4, 0, 0, 0, 0])))
+        self.assertFalse(is_key_press(bytes([1] + [0] * 8)))
+        self.assertFalse(is_key_press(bytes([2, 0, 0, 4])))
+
+
+if __name__ == "__main__":
+    unittest.main()

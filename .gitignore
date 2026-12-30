@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# Raw reports contain the device's serial number
+*log*.txt

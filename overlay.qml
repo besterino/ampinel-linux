@@ -1,0 +1,65 @@
+import QtQuick
+import org.kde.layershell 1.0 as LayerShell
+
+Window {
+    id: win
+    property string amps: "waiting for data"
+    property string summary: ""
+    property string alarmText: ""
+    property bool alarm: false
+    property bool stale: false
+    property bool underGames: false
+    property real backgroundOpacity: 0.45
+    property bool flash: false
+
+    visible: true
+    width: box.width
+    height: box.height
+    color: "transparent"
+    flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput
+
+    // "Top" stays below fullscreen windows, "Overlay" is above them.
+    LayerShell.Window.layer: underGames && !alarm ? LayerShell.Window.LayerTop
+                                                  : LayerShell.Window.LayerOverlay
+    LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorRight
+    LayerShell.Window.margins.top: 8
+    LayerShell.Window.margins.right: 8
+    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    LayerShell.Window.scope: "ampinel-overlay"
+
+    Timer {
+        interval: 300
+        repeat: true
+        running: win.alarm
+        onTriggered: win.flash = !win.flash
+        onRunningChanged: win.flash = running
+    }
+
+    Rectangle {
+        id: box
+        width: column.width + 16
+        height: column.height + 10
+        radius: 6
+        color: win.flash ? Qt.rgba(0.85, 0, 0, 0.9)
+                         : Qt.rgba(0, 0, 0, win.backgroundOpacity)
+
+        Column {
+            id: column
+            anchors.centerIn: parent
+
+            Text {
+                anchors.right: parent.right
+                text: win.amps
+                color: win.stale ? "#ffb000" : "white"
+                font { family: "monospace"; pixelSize: 13 }
+            }
+            Text {
+                anchors.right: parent.right
+                visible: text !== ""
+                text: win.alarm ? win.alarmText : win.summary
+                color: "white"
+                font { family: "monospace"; pixelSize: 13; bold: win.alarm }
+            }
+        }
+    }
+}
