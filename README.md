@@ -57,11 +57,16 @@ Options are passed through, and running the installer again replaces them:
 sh install.sh --log --under-games
 ```
 
-Uninstall (logs are kept):
+Uninstall:
 
 ```bash
 sh install.sh --uninstall
 ```
+
+This removes the service, the program, its cache, the logs in `~/.local/state/ampinel`,
+the udev rule and the git clone itself. The clone is kept if it has changes or commits
+that are not on the remote. Logs saved elsewhere with `--log FILE` and the installed
+packages stay.
 
 ## Running it
 

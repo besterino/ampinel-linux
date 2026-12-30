@@ -1,7 +1,8 @@
 #!/bin/sh
 # Installs the overlay for the current user. Asks for sudo once, for the udev rule.
 # Options for the overlay can be passed along: sh install.sh --log --under-games
-# Run again to change them. Undo: sh install.sh --uninstall
+# Run again to change them. Undo, including logs and this git clone:
+# sh install.sh --uninstall
 set -eu
 
 src=$(dirname "$(readlink -f "$0")")
@@ -15,12 +16,38 @@ if [ "$(id -u)" = 0 ]; then
 fi
 
 if [ "${1:-}" = "--uninstall" ]; then
-    systemctl --user disable --now ampinel-overlay.service || true
+    sudo -v # fail here, before anything is removed
+
+    systemctl --user disable --now ampinel-overlay.service 2>/dev/null || true
     rm -f "$unit"
-    rm -rf "$dest"
     systemctl --user daemon-reload
+    systemctl --user reset-failed ampinel-overlay.service 2>/dev/null || true
+
+    # Program, Qt's compiled cache of the overlay, and logs
+    rm -rf "$dest" "${XDG_CACHE_HOME:-$HOME/.cache}/ampinel_overlay.py" "$HOME/.local/state/ampinel"
+
     sudo rm -f "$rule"
     sudo udevadm control --reload
+    sudo udevadm trigger --subsystem-match=hidraw
+    sudo udevadm settle
+    # Take back the access already granted, without waiting for a reboot
+    for d in /sys/class/hidraw/hidraw*; do
+        if grep -qs '00000C70:0000F015' "$d/device/uevent"; then
+            sudo setfacl -b "/dev/${d##*/}"
+        fi
+    done
+    echo "Removed the service, program, cache, logs and udev rule."
+
+    # Finally the git clone this script is in, unless it holds work that exists nowhere else
+    if ! git -C "$src" remote get-url origin 2>/dev/null | grep -q 'ampinel-linux'; then
+        echo "Kept $src: not a git clone of ampinel-linux."
+    elif [ -n "$(git -C "$src" status --porcelain)$(git -C "$src" stash list)$(git -C "$src" log --branches --not --remotes --oneline)" ]; then
+        echo "Kept $src: it has changes or commits that are not on the remote."
+    else
+        cd "$HOME"
+        rm -rf "$src"
+        echo "Removed $src."
+    fi
     exit 0
 fi
 
