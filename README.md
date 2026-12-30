@@ -110,7 +110,6 @@ Logging grows by roughly 8 MB per hour and is not rotated.
 
 AMPINEL firmware 1004, CachyOS, KDE Plasma 6.8 (Wayland). Decoding and alarm logic were
 tested against recorded data.
-The installer and the overlay reading a live device have not been verified yet.
 
 ## Contributing
 
