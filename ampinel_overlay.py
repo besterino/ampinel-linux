@@ -43,19 +43,37 @@ class Alarm:
 
 
 def load_position(path=POSITION_FILE):
-    """Saved (top, right) distance from the screen edges, or None."""
+    """Saved (screen name, top, right), or None."""
     try:
         with open(path) as f:
             data = json.load(f)
-        return int(data["top"]), int(data["right"])
-    except (OSError, ValueError, KeyError, TypeError):
+        return data.get("screen"), int(data["top"]), int(data["right"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
-def save_position(top, right, path=POSITION_FILE):
+def save_position(screen, top, right, path=POSITION_FILE):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
-        json.dump({"top": top, "right": right}, f)
+        json.dump({"screen": screen, "top": top, "right": right}, f)
+
+
+def drop_target(screens, current, top, right, size, pointer, grab):
+    """Where the overlay belongs after being released.
+
+    screens are (x, y, width, height) on the desktop, pointer and grab are
+    relative to the overlay. Returns (screen index, top, right); the screen only
+    changes if the pointer was released over another one.
+    """
+    x, y, w, _ = screens[current]
+    px = x + w - right - size[0] + pointer[0]
+    py = y + top + pointer[1]
+    for index, (sx, sy, sw, sh) in enumerate(screens):
+        if index != current and sx <= px < sx + sw and sy <= py < sy + sh:
+            new_top = max(0, min(py - grab[1] - sy, sh - size[1] - 60))
+            new_right = max(0, min(sx + sw - (px - grab[0]) - size[0], sw - size[0]))
+            return index, round(new_top), round(new_right)
+    return current, top, right
 
 
 def find_keyboard():
@@ -103,11 +121,34 @@ def main():
     win = engine.rootObjects()[0]
     win.setProperty("underGames", args.under_games)
     win.setProperty("backgroundOpacity", args.opacity)
+    def place(screen, top, right):
+        win.setProperty("posTop", top)
+        win.setProperty("posRight", right)
+        if screen != win.screen():
+            win.hide()  # a layer window can only change monitors while hidden
+            win.setScreen(screen)
+            win.show()
+
+    def dropped(x, y, grab_x, grab_y):
+        screens = app.screens()
+        index, top, right = drop_target(
+            [s.geometry().getRect() for s in screens], screens.index(win.screen()),
+            win.property("posTop"), win.property("posRight"),
+            (win.width(), win.height()), (x, y), (grab_x, grab_y))
+        place(screens[index], top, right)
+        save_position(screens[index].name(), top, right)
+
     position = load_position()
     if position:
-        win.setProperty("posTop", position[0])
-        win.setProperty("posRight", position[1])
-    win.moved.connect(lambda: save_position(win.property("posTop"), win.property("posRight")))
+        name, top, right = position
+        # An unplugged monitor falls back to the current one
+        place(next((s for s in app.screens() if s.name() == name), win.screen()), top, right)
+    win.dropped.connect(dropped)
+
+    # A monitor came or went: restart (via systemd) to land on the right one
+    app.setQuitOnLastWindowClosed(False)
+    app.screenAdded.connect(lambda _: app.exit(1))
+    app.screenRemoved.connect(lambda _: app.exit(1))
 
     alarm = Alarm(args.limit, args.delay)
     state = {"last": time.monotonic(), "alarm": False}

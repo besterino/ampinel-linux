@@ -15,7 +15,7 @@ Window {
     // Distance from the screen edges, changed by dragging
     property int posTop: 8
     property int posRight: 8
-    signal moved()
+    signal dropped(real x, real y, real grabX, real grabY)
     property bool redraw: false
 
     function moveTo(top, right) {
@@ -71,7 +71,8 @@ Window {
             // The window follows the pointer, so each step is relative to the grab point
             onPositionChanged: mouse => win.moveTo(win.posTop + mouse.y - grabY,
                                                    win.posRight - (mouse.x - grabX))
-            onReleased: win.moved()
+            // The pointer may now be over another monitor; the program handles that
+            onReleased: mouse => win.dropped(mouse.x, mouse.y, grabX, grabY)
         }
 
         Column {

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from ampinel import REPORT_SIZE, decode
-from ampinel_overlay import Alarm, is_key_press, load_position, save_position
+from ampinel_overlay import Alarm, drop_target, is_key_press, load_position, save_position
 
 
 def report(**fields):
@@ -59,11 +59,30 @@ class PositionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "sub", "position.json")
             self.assertIsNone(load_position(path))
-            save_position(120, 340, path)
-            self.assertEqual(load_position(path), (120, 340))
+            save_position("DP-1", 120, 340, path)
+            self.assertEqual(load_position(path), ("DP-1", 120, 340))
             with open(path, "w") as f:
                 f.write("broken")
             self.assertIsNone(load_position(path))
+
+
+class DropTest(unittest.TestCase):
+    screens = [(0, 0, 1920, 1080), (1920, 0, 2560, 1440)]
+    size = (260, 46)
+
+    def test_same_screen_keeps_position(self):
+        self.assertEqual(drop_target(self.screens, 0, 100, 200, self.size, (10, 10), (10, 10)),
+                         (0, 100, 200))
+
+    def test_released_over_other_screen(self):
+        # Overlay at the right edge of screen 0, pointer dragged 500 px past it
+        index, top, right = drop_target(self.screens, 0, 100, 0, self.size, (760, 10), (10, 10))
+        self.assertEqual((index, top), (1, 100))
+        self.assertEqual(right, 1810)
+
+    def test_released_outside_all_screens(self):
+        self.assertEqual(drop_target(self.screens, 0, 100, 0, self.size, (10, 5000), (10, 10)),
+                         (0, 100, 0))
 
 
 if __name__ == "__main__":

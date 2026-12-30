@@ -13,7 +13,8 @@ with a small see-through overlay that flashes red when a line carries too much c
 ## What it does
 
 - Shows the current of all six lines, total power and the highest temperature
-- Starts in the top right corner; drag it anywhere, and it remembers the spot. It does not
+- Starts in the top right corner; drag it anywhere, including to another monitor, and it remembers
+  the spot. It does not
   use the GPU to draw. Because it can be dragged, it catches clicks on its own small area.
 - Flashes red and sends a desktop notification on an alarm
 - Optional logging of raw reports
