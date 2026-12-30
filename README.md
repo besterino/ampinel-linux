@@ -13,7 +13,8 @@ with a small see-through overlay that flashes red when a line carries too much c
 ## What it does
 
 - Shows the current of all six lines, total power and the highest temperature
-- Stays in the top right corner, click-through, without using the GPU to draw
+- Starts in the top right corner; drag it anywhere, and it remembers the spot. It does not
+  use the GPU to draw. Because it can be dragged, it catches clicks on its own small area.
 - Flashes red and sends a desktop notification on an alarm
 - Optional logging of raw reports
 - Only reads from the device; it never writes to it
@@ -63,7 +64,7 @@ Uninstall:
 sh install.sh --uninstall
 ```
 
-This removes the service, the program, its cache, the logs in `~/.local/state/ampinel`,
+This removes the service, the program, its cache, the logs in `~/.local/state/ampinel`, the saved position in `~/.config/ampinel`,
 the udev rule and the git clone itself. The clone is kept if it has changes or commits
 that are not on the remote. Logs saved elsewhere with `--log FILE` and the installed
 packages stay.

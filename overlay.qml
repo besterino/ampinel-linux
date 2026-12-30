@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import org.kde.layershell 1.0 as LayerShell
 
 Window {
@@ -11,19 +12,31 @@ Window {
     property bool underGames: false
     property real backgroundOpacity: 0.45
     property bool flash: false
+    // Distance from the screen edges, changed by dragging
+    property int posTop: 8
+    property int posRight: 8
+    signal moved()
+    property bool redraw: false
+
+    function moveTo(top, right) {
+        // The bottom margin keeps it reachable when a panel takes up space
+        posTop = Math.max(0, Math.min(top, Screen.height - height - 60))
+        posRight = Math.max(0, Math.min(right, Screen.width - width))
+        redraw = !redraw // a new frame applies the margins now, not at the next data refresh
+    }
 
     visible: true
     width: box.width
     height: box.height
     color: "transparent"
-    flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput
+    flags: Qt.FramelessWindowHint
 
     // "Top" stays below fullscreen windows, "Overlay" is above them.
     LayerShell.Window.layer: underGames && !alarm ? LayerShell.Window.LayerTop
                                                   : LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorRight
-    LayerShell.Window.margins.top: 8
-    LayerShell.Window.margins.right: 8
+    LayerShell.Window.margins.top: posTop
+    LayerShell.Window.margins.right: posRight
     LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
     LayerShell.Window.scope: "ampinel-overlay"
 
@@ -42,6 +55,24 @@ Window {
         radius: 6
         color: win.flash ? Qt.rgba(0.85, 0, 0, 0.9)
                          : Qt.rgba(0, 0, 0, win.backgroundOpacity)
+
+        Rectangle { // invisible pixel, repainted on every move
+            width: 1
+            height: 1
+            color: win.redraw ? "#01000000" : "#02000000"
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.SizeAllCursor
+            property real grabX
+            property real grabY
+            onPressed: mouse => { grabX = mouse.x; grabY = mouse.y }
+            // The window follows the pointer, so each step is relative to the grab point
+            onPositionChanged: mouse => win.moveTo(win.posTop + mouse.y - grabY,
+                                                   win.posRight - (mouse.x - grabX))
+            onReleased: win.moved()
+        }
 
         Column {
             id: column

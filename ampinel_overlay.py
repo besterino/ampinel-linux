@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Small always-on-top Ampinel readout for KDE Plasma (Wayland)."""
+"""Small always-on-top, draggable Ampinel readout for KDE Plasma (Wayland)."""
 import argparse
 import glob
+import json
 import os
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import time
 from ampinel import DEFAULT_LOG, REPORT_SIZE, decode, find_device, open_log
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+POSITION_FILE = os.path.expanduser("~/.config/ampinel/position.json")
 HOLD_SECONDS = 10  # keep flashing this long after the cause is gone
 STALE_SECONDS = 5
 
@@ -38,6 +40,22 @@ class Alarm:
 
     def active(self, now):
         return now < self.until
+
+
+def load_position(path=POSITION_FILE):
+    """Saved (top, right) distance from the screen edges, or None."""
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        return int(data["top"]), int(data["right"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def save_position(top, right, path=POSITION_FILE):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump({"top": top, "right": right}, f)
 
 
 def find_keyboard():
@@ -85,6 +103,11 @@ def main():
     win = engine.rootObjects()[0]
     win.setProperty("underGames", args.under_games)
     win.setProperty("backgroundOpacity", args.opacity)
+    position = load_position()
+    if position:
+        win.setProperty("posTop", position[0])
+        win.setProperty("posRight", position[1])
+    win.moved.connect(lambda: save_position(win.property("posTop"), win.property("posRight")))
 
     alarm = Alarm(args.limit, args.delay)
     state = {"last": time.monotonic(), "alarm": False}

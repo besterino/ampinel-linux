@@ -23,8 +23,8 @@ if [ "${1:-}" = "--uninstall" ]; then
     systemctl --user daemon-reload
     systemctl --user reset-failed ampinel-overlay.service 2>/dev/null || true
 
-    # Program, Qt's compiled cache of the overlay, and logs
-    rm -rf "$dest" "${XDG_CACHE_HOME:-$HOME/.cache}/ampinel_overlay.py" "$HOME/.local/state/ampinel"
+    # Program, Qt's compiled cache of the overlay, logs and saved position
+    rm -rf "$dest" "${XDG_CACHE_HOME:-$HOME/.cache}/ampinel_overlay.py" "$HOME/.local/state/ampinel" "$HOME/.config/ampinel"
 
     sudo rm -f "$rule"
     sudo udevadm control --reload

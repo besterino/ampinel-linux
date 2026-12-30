@@ -1,8 +1,10 @@
+import os
 import struct
+import tempfile
 import unittest
 
 from ampinel import REPORT_SIZE, decode
-from ampinel_overlay import Alarm, is_key_press
+from ampinel_overlay import Alarm, is_key_press, load_position, save_position
 
 
 def report(**fields):
@@ -50,6 +52,18 @@ class AlarmTest(unittest.TestCase):
         self.assertTrue(is_key_press(bytes([1, 0, 0, 4, 0, 0, 0, 0])))
         self.assertFalse(is_key_press(bytes([1] + [0] * 8)))
         self.assertFalse(is_key_press(bytes([2, 0, 0, 4])))
+
+
+class PositionTest(unittest.TestCase):
+    def test_round_trip_and_bad_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "sub", "position.json")
+            self.assertIsNone(load_position(path))
+            save_position(120, 340, path)
+            self.assertEqual(load_position(path), (120, 340))
+            with open(path, "w") as f:
+                f.write("broken")
+            self.assertIsNone(load_position(path))
 
 
 if __name__ == "__main__":
